@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="zh-Hant"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>同看｜YouTube 單集同步</title>
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100svh;display:grid;place-items:center;font:16px/1.75 system-ui,sans-serif;color:#eef1ff;background:radial-gradient(ellipse at 50% 10%,#393165,transparent 70%),#101328}
+main{width:min(92vw,460px);padding:38px 24px;text-align:center;border:1px solid #ffffff25;border-radius:28px;background:#191c37;box-shadow:0 22px 64px #07091f66}
+header{color:#a8f5dc;font-weight:700;letter-spacing:.05em}h1{font-size:1.55rem;margin:22px 0 6px}p{margin:10px 0;color:#c5cae6}output{font:bold clamp(44px,12vw,68px)/1.4 monospace;letter-spacing:-.05em}
+button{display:block;margin:20px auto 0;width:100%;background:#a8f5dc;color:#10263a;font:inherit;font-weight:700;border:none;border-radius:14px;padding:12px;cursor:pointer}button:hover{background:#ccffeb}button[hidden]{display:none}small{display:block;margin-top:24px;color:#adb4d4}
+</style>
+<main>
+<header>◷　同看　/　YouTube</header>
+<h1 id="heading">單集同步頁已就緒</h1>
+<output id="clock"></output>
+<p id="hint">請從主持人分享的完整連結進入。<br>直接開啟首頁不會播放影片。</p>
+<button hidden id="go">前往 YouTube</button>
+<small>只在開啟時校正進度。若主持人換集或跳轉，請使用最新連結。</small>
+<noscript>請開啟 JavaScript 才能計算進度。</noscript>
+</main>
+<script>
+function resolveLink(hash,now){
+ const p=new URLSearchParams(hash.slice(1))
+ const id=p.get('v'),t=Number(p.get('t')),d=Number(p.get('d')),ts=Number(p.get('ts')),r=Number(p.get('r'))
+ if(!/^[\w-]{11}$/.test(id||'')||!['t','d','ts','r'].every(k=>p.get(k)?.trim()&&Number.isFinite(Number(p.get(k))))||ts<1||t<0||d<=0||r<0||r>16)return {error:'連結不完整，請重新複製。'}
+ if(r&&ts>now+30000)return {error:'裝置時間有差異，請確認系統時間。'}
+ const value=t+Math.max(0,now-ts)*r/1000
+ if(value>=d)return {error:'本集可能已播放完畢，請向主持人取得最新連結。'}
+ const u=new URL('https://www.youtube.com/watch')
+ u.searchParams.set('v',id)
+ const list=p.get('list'),i=p.get('index')
+ if(list&&/^[\w-]{1,160}$/.test(list)){
+ u.searchParams.set('list',list)
+ if(/^[1-9]\d{0,5}$/.test(i||''))u.searchParams.set('index',i)
+ }
+ const seconds=Math.floor(value)
+ u.searchParams.set('t',seconds+'s')
+ return {url:u.href,seconds,fixed:r===0}
+}
+function start(){
+ if(!location.hash)return
+ const $=id=>document.getElementById(id)
+ function render(){
+ const x=resolveLink(location.hash,Date.now())
+ $('go').hidden=!!x.error
+ if(x.error){$('heading').textContent='無法同步';$('hint').textContent=x.error;$('clock').textContent='';return}
+ $('heading').textContent=x.fixed?'從指定時間開始':'正在前往本集進度'
+ $('clock').textContent=[Math.floor(x.seconds/60),x.seconds%60].map(n=>String(n).padStart(2,'0')).join(':')
+ $('hint').textContent='若未自動開啟，請點下方按鈕。'
+ return x.url
+ }
+ $('go').onclick=()=>{const url=render();if(url)location.assign(url)}
+ const target=render()
+ if(target)location.replace(target)
+}
+window.addEventListener('hashchange',()=>location.reload())
+start()
+</script></html>
